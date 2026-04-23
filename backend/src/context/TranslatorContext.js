@@ -2,10 +2,12 @@ import { GoogleTranslateStrategy } from "../strategies/GoogleTranslateStrategy.j
 import { LibreTranslateStrategy } from "../strategies/LibreTranslateStrategy.js";
 import { MockTranslateStrategy } from "../strategies/MockTranslateStrategy.js";
 import { FreeGoogleTranslateStrategy } from "../strategies/FreeGoogleTranslateStrategy.js";
+import OpenAIStrategy from "../strategies/OpenAIStrategy.js";
 
 export class TranslatorContext {
   constructor(config) {
     this.strategies = {
+      openai: new OpenAIStrategy(),
       google: new GoogleTranslateStrategy(config.googleApiKey),
       libre: new LibreTranslateStrategy(
         config.libreBaseUrl,

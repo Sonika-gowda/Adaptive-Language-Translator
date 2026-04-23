@@ -2,14 +2,19 @@ import { useState } from "react";
 import { requestTranslation } from "../api/translatorApi";
 
 const languages = [
+  { label: "Kannada", value: "kn" },
+  { label: "Tamil", value: "ta" },
+  { label: "Telugu", value: "te" },
+  { label: "Hindi", value: "hi" },
   { label: "French", value: "fr" },
   { label: "Spanish", value: "es" },
   { label: "German", value: "de" },
-  { label: "Hindi", value: "hi" },
   { label: "Japanese", value: "ja" }
+  
 ];
 
 const strategies = [
+  { label: "AI Translation (OpenAI)", value: "openai" },
   { label: "Free Google (No API key)", value: "free" },
   { label: "Google Translate API", value: "google" },
   { label: "LibreTranslate API", value: "libre" },
@@ -23,6 +28,7 @@ export default function TranslatorForm() {
   const [translatedText, setTranslatedText] = useState("");
   const [error, setError] = useState("");
   const [isLoading, setIsLoading] = useState(false);
+  
 
   const handleTranslate = async () => {
     setError("");
@@ -41,6 +47,8 @@ export default function TranslatorForm() {
         strategyType
       });
       setTranslatedText(response.translatedText);
+      speakText(response.translatedText);
+
     } catch (apiError) {
       setError(apiError.message);
     } finally {
@@ -48,6 +56,86 @@ export default function TranslatorForm() {
     }
   };
 
+
+  const startVoiceInput = () => {
+  const SpeechRecognition =
+    window.SpeechRecognition || window.webkitSpeechRecognition;
+
+  if (!SpeechRecognition) {
+    alert("Speech Recognition not supported in this browser");
+    return;
+  }
+
+  const recognition = new SpeechRecognition();
+  recognition.lang = "en-US"; 
+  recognition.continuous = true;// you can change later
+  recognition.interimResults = true;
+
+  recognition.start();
+
+  recognition.onresult = async (event) => {
+  const speechText = event.results[0][0].transcript;
+
+  setText(speechText); // show in textarea
+  setError("");
+  setTranslatedText("");
+
+  if (!speechText.trim()) return;
+
+  try {
+    setIsLoading(true);
+
+    const response = await requestTranslation({
+      text: speechText,
+      targetLanguage,
+      strategyType
+    });
+
+    setTranslatedText(response.translatedText);
+    speakText(response.translatedText);
+  } catch (apiError) {
+    setError(apiError.message);
+  } finally {
+    setIsLoading(false);
+  }
+};
+
+  recognition.onerror = (event) => {
+    console.error("Speech error:", event.error);
+  };
+};
+
+const speakText = (text) => {
+  const utterance = new SpeechSynthesisUtterance(text);
+
+  const loadVoicesAndSpeak = () => {
+    const voices = speechSynthesis.getVoices();
+
+    let selectedVoice = voices.find((voice) =>
+      voice.lang.toLowerCase().includes(targetLanguage)
+    );
+
+    if (!selectedVoice) {
+      selectedVoice = voices.find((voice) =>
+        voice.lang.toLowerCase().includes("en")
+      );
+    }
+    
+    if (selectedVoice) {
+      utterance.voice = selectedVoice;
+    } else {
+      utterance.lang = targetLanguage;
+    }
+
+    speechSynthesis.speak(utterance);
+  };
+
+  if (speechSynthesis.getVoices().length === 0) {
+    speechSynthesis.onvoiceschanged = loadVoicesAndSpeak;
+  } else {
+    loadVoicesAndSpeak();
+  }
+};
   return (
     <div className="mx-auto w-full max-w-3xl rounded-3xl border border-white/20 bg-white/95 p-6 shadow-2xl backdrop-blur sm:p-8">
       <h2 className="text-xl font-semibold text-slate-900 sm:text-2xl">
@@ -68,6 +156,16 @@ export default function TranslatorForm() {
           placeholder="Type text here..."
           rows={6}
         />
+        <div className="flex gap-2 mt-2">
+  <button
+    onClick={startVoiceInput}
+    className="rounded-lg bg-green-600 px-4 py-2 text-white hover:bg-green-700"
+  >
+    🎤 Speak
+  </button>
+
+  
+</div>
       </div>
 
       <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -122,6 +220,14 @@ export default function TranslatorForm() {
             Translated Text
           </h2>
           <p className="mt-2 text-base text-slate-900">{translatedText}</p>
+
+           <button
+      onClick={() => speakText(translatedText)}
+      className="mt-3 rounded-lg bg-blue-600 px-3 py-2 text-white hover:bg-blue-700"
+    >
+      🔊 Listen
+    </button>
+
         </div>
       )}
     </div>
